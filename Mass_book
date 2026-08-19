@@ -1,0 +1,64 @@
+
+---
+
+## `mass_book/` Folder
+
+### `mass_book.py`
+
+```python
+"""
+Mass Book – DMMV-C1 Phase 7 Frozen Configuration
+MTOW: 1006.0 kg
+Inertia tensor, CG, and component breakdown.
+"""
+import numpy as np
+
+# Total mass
+MTOW = 1006.0  # kg
+
+# Component mass breakdown (kg)
+components = {
+    "Fuselage structure": 270.0,
+    "Wing group (incl. spar)": 110.0,
+    "Rotor arms (4 fwd, 4 aft)": 108.0,
+    "Pusher motor + propeller": 13.5,
+    "Fuel cell stack": 48.0,
+    "Aqua‑Flux cartridge (full)": 80.0,   # 4 kg H₂ + 76 kg hydride/casing
+    "Buffer battery": 35.0,
+    "Payload + crew": 203.5,
+    "Avionics & sensors": 28.0,
+    "Landing gear": 42.0,
+    "Other (wiring, fairings, etc.)": 68.0,
+}
+total = sum(components.values())
+assert abs(total - MTOW) < 0.1, f"Mass sum {total} != {MTOW}"
+
+# CG location (relative to aerodynamic reference point at 25% MAC)
+# x_cg = 0.30 m aft of AC (from Phase 7)
+CG_x_mac = 0.30  # m aft of aerodynamic centre
+MAC = 0.93       # m
+
+# Inertia tensor (kg·m²) about CG, body axes
+# From Phase 7 structural update
+I_xx = 2950.0
+I_yy = 2720.0
+I_zz = 2100.0
+I_xz = 140.0   # coupling due to rotor arm asymmetry
+I_xy = 0.0
+I_yz = 0.0
+
+J = np.array([
+    [I_xx, I_xy, -I_xz],
+    [I_xy, I_yy, I_yz],
+    [-I_xz, I_yz, I_zz]
+])
+
+if __name__ == "__main__":
+    print(f"MTOW: {MTOW:.1f} kg")
+    print(f"CG x offset from AC: {CG_x_mac:.3f} m ({CG_x_mac/MAC*100:.1f}% MAC)")
+    print("\nInertia tensor (kg·m²):")
+    print(J)
+    print("\nComponent breakdown:")
+    for name, mass in components.items():
+        print(f"  {name}: {mass:.1f} kg")
+    print(f"\nTotal mass: {sum(components.values()):.1f} kg")

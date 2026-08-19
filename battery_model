@@ -1,0 +1,37 @@
+"""
+LFP Battery Model – 2.0 kWh, 48 V, 42 Ah
+"""
+import numpy as np
+
+class Battery:
+    def __init__(self, capacity_Wh=2000, nominal_voltage=48.0, soc_init=0.95):
+        self.capacity = capacity_Wh  # Wh
+        self.voltage = nominal_voltage
+        self.soc = soc_init
+        self.reserve_soc = 0.22  # inhibit below this for ground
+        self.flight_reserve = 0.10  # emergency landing trigger
+
+    def energy(self):
+        return self.soc * self.capacity  # Wh
+
+    def power_draw(self, power_W, dt_s):
+        """Draw power (W) for dt seconds, update SoC."""
+        energy_used = power_W * dt_s / 3600  # Wh
+        if energy_used > self.energy():
+            # Not enough energy – simulate voltage sag
+            self.soc = 0.0
+            return False
+        self.soc -= energy_used / self.capacity
+        self.soc = max(0.0, self.soc)
+        return True
+
+    def charge(self, power_W, dt_s):
+        """Charge battery with power (W) for dt seconds."""
+        energy_added = power_W * dt_s / 3600
+        self.soc += energy_added / self.capacity
+        self.soc = min(1.0, self.soc)
+
+    def voltage_sag(self, current_A):
+        """Simple internal resistance model (0.1 ohm)."""
+        R_int = 0.1  # ohms
+        return self.voltage - current_A * R_int

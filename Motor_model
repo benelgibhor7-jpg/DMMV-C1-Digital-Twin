@@ -1,0 +1,40 @@
+"""
+BLDC Motor Model – with thermal dynamics (τ ≈ 1600 s)
+"""
+import numpy as np
+
+class Motor:
+    def __init__(self, R_th=0.8, C_th=2000.0, T_amb=35.0):
+        self.R_th = R_th       # K/W
+        self.C_th = C_th       # J/K
+        self.T_w = T_amb
+        self.T_amb = T_amb
+        self.tau = R_th * C_th  # ~1600 s
+        self.T_derate = 140.0   # °C
+        self.T_max = 150.0      # °C
+        self.derated = False
+
+    def update(self, torque_Nm, speed_rpm, dt):
+        """Update winding temperature based on torque and speed."""
+        # Copper loss proportional to torque^2
+        # Approx: at 4 Nm, loss ~47.8 W (from datasheet)
+        P_loss = (torque_Nm / 4.0) ** 2 * 47.8
+        # Cooling improves with speed
+        cooling_factor = 1.0 + 0.005 * speed_rpm
+        R_eff = self.R_th / cooling_factor
+        dT = (P_loss - (self.T_w - self.T_amb) / R_eff) / self.C_th * dt
+        self.T_w += dT
+        if self.T_w >= self.T_derate:
+            self.derated = True
+        elif self.T_w <= self.T_amb + 5:
+            self.derated = False
+        return self.T_w
+
+    def torque_limit(self, torque_cmd, speed_rpm, dt):
+        """Apply thermal derating."""
+        T_w = self.update(torque_cmd, speed_rpm, dt)
+        if self.derated:
+            # Linear derating from 140°C to 150°C
+            factor = max(0.0, (self.T_max - T_w) / (self.T_max - self.T_derate))
+            return torque_cmd * factor
+        return torque_cmd
